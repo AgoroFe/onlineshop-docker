@@ -1,0 +1,51 @@
+# =====================================================================
+#  PostgreSQL 18 + pgAdmin 4 - with an EMPTY database "onlineshop"
+#  (no tables, no data - you create them yourself)
+#
+#  This is the only file you need. Before the first start, change the
+#  two passwords marked with  <-- CHANGE  below.
+#
+#  Start:   docker compose up -d
+#  pgAdmin: http://localhost:5050
+#  Stop:    docker compose stop
+#  Delete everything (all data!):  docker compose down -v
+# =====================================================================
+
+services:
+
+  db:
+    image: postgres:18
+    container_name: onlineshop-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: mydatabase23      # <-- CHANGE (no $ sign)
+      POSTGRES_DB: onlineshop                    # created empty on the first start
+    ports:
+      - "5434:5432"     # your computer: localhost:5433  ->  container: 5432
+    volumes:
+      - db-data:/var/lib/postgresql              # keeps your data between restarts
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d onlineshop"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  pgadmin:
+    image: dpage/pgadmin4:9
+    container_name: onlineshop-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com   # pgAdmin login name
+      PGADMIN_DEFAULT_PASSWORD: mydatabase23   # <-- CHANGE (no $ sign)
+    ports:
+      - "5050:80"       # pgAdmin in your browser: http://localhost:5050
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin            # keeps pgAdmin settings
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  pgadmin-data:
