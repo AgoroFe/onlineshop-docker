@@ -25,12 +25,13 @@ CREATE TABLE customers (
     first_name VARCHAR(255) NOT NULL,
     last_name VARCHAR(255) NOT NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
-    CREATE UNIQUE INDEX idx_customers_email ON customers(lower(email)),
     phone_number VARCHAR(20),
     address TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT chk_customers_email CHECK (email LIKE '%_@_%._%')
 );
+
+CREATE UNIQUE INDEX idx_customers_email ON customers(lower(email));
 
 
 
@@ -42,8 +43,8 @@ CREATE TABLE products (
     name VARCHAR(255) NOT NULL,
     sku VARCHAR(100) UNIQUE NOT NULL,   -- Stock Keeping Unit, a unique identifier for each product,
     price NUMERIC(10, 2) NOT NULL CHECK (price >= 0),
-    stock_qty INT NOT NULL CHECK (stock_qty >= 0),
-    category_id INT NOT NULL REFERENCES categories(category_id) ON DELETE SET NULL
+    stock_qty INT NOT NULL DEFAULT 0 CHECK (stock_qty >= 0),
+    category_id INT NOT NULL REFERENCES categories(category_id) ON DELETE RESTRICT
 );
 
 
