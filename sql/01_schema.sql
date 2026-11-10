@@ -8,10 +8,10 @@ DROP TABLE IF EXISTS categories  CASCADE;
 DROP TABLE IF EXISTS customers   CASCADE;
 
 
---Categories Table --product groups; a category can have a parent category (self-referencing)
+--CATEGORIES Table --product groups; a category can have a parent category (self-referencing)
 CREATE TABLE categories (
     category_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name VARCHAR(255) NOT NULL,
+    name VARCHAR(255) NOT NULL UNIQUE,
     description TEXT,
     parent_category_id INT REFERENCES categories(category_id) ON DELETE SET NULL,
     CONSTRAINT chk_categories_not_own_parent CHECK (parent_category_id  <> category_id)
@@ -19,47 +19,50 @@ CREATE TABLE categories (
 
 
 
--- Customers Table -- the people who buy
+-- CUSTOMERS Table -- the people who buy
 CREATE TABLE customers (
     customer_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     first_name VARCHAR(255) NOT NULL,
     last_name VARCHAR(255) NOT NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
+    CREATE UNIQUE INDEX idx_customers_email ON customers(lower(email)),
     phone_number VARCHAR(20),
     address TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT email_format CHECK (email ~* '%_@_%._%$')
+    CONSTRAINT chk_customers_email CHECK (email LIKE '%_@_%._%')
 );
 
 
 
 
--- Products Table --what the shop sells; each product belongs to exactly one category
+
+-- PRODUCTS Table --what the shop sells; each product belongs to exactly one category
 CREATE TABLE products (
     product_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
-    description TEXT,
+    sku VARCHAR(100) UNIQUE NOT NULL,   -- Stock Keeping Unit, a unique identifier for each product,
     price NUMERIC(10, 2) NOT NULL CHECK (price >= 0),
     stock_qty INT NOT NULL CHECK (stock_qty >= 0),
-    category_id INT REFERENCES categories(category_id) ON DELETE SET NULL
+    category_id INT NOT NULL REFERENCES categories(category_id) ON DELETE SET NULL
 );
 
 
---Orders Table -- one row per order; each order belongs to one customer
+--ORDERS Table -- one row per order; each order belongs to one customer
 CREATE TABLE orders (
     order_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    customer_id INT REFERENCES customers(customer_id) ON DELETE RESTRICT,
+    customer_id INT NOT NULL REFERENCES customers(customer_id) ON DELETE RESTRICT,
     order_date TIMESTAMPTZ NOT NULL DEFAULT now(),
     shipping_address VARCHAR(255) NOT NULL,
     status VARCHAR(50) NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Shipped', 'Delivered', 'Cancelled'))
 );
 
 
--- Order Items Table --  the Many-to-Many relationship between orders and products
+
+-- ORDERS ITEMS Table --  the Many-to-Many relationship between orders and products
 CREATE TABLE order_items (
     order_item_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    order_id INT REFERENCES orders(order_id) ON DELETE CASCADE,
-    product_id INT REFERENCES products(product_id) ON DELETE RESTRICT,
+    order_id INT NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
+    product_id INT NOT NULL REFERENCES products(product_id) ON DELETE RESTRICT,
     quantity INT NOT NULL CHECK (quantity > 0),
     unit_price NUMERIC(10, 2) NOT NULL CHECK (unit_price >= 0),
     UNIQUE (order_id, product_id)
@@ -67,14 +70,15 @@ CREATE TABLE order_items (
 
 
 
---Payments Table -- money for an order (1 order : 0..N payments)
+
+--PAYMENTS Table -- money for an order (1 order : 0..N payments)
 CREATE TABLE payments (
     payment_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    order_id INT REFERENCES orders(order_id) ON DELETE CASCADE,
+    order_id INT NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
     payment_date TIMESTAMPTZ NOT NULL DEFAULT now(),
-    amount NUMERIC(10, 2) NOT NULL CHECK (amount >= 0),
-    payment_method VARCHAR(50) NOT NULL CHECK (payment_method IN ('Credit Card', 'PayPal', 'Bank Transfer', 'Cash')),
-    status VARCHAR(50) NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Completed', 'Failed'))
+    amount NUMERIC(10, 2) NOT NULL CHECK (amount > 0),
+    payment_method VARCHAR(50) NOT NULL CHECK (payment_method IN ('Credit Card', 'PayPal', 'Bank Transfer', 'Invoice')),
+    status VARCHAR(50) NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Completed', 'Refunded', 'Failed'))
 );
 
 
