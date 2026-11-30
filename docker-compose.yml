@@ -1,14 +1,13 @@
 # =====================================================================
-#  PostgreSQL 18 + pgAdmin 4 - with an EMPTY database "onlineshop"
-#  (no tables, no data - you create them yourself)
+#  Online Shop - PostgreSQL 18 + pgAdmin + Streamlit in Docker
 #
-#  This is the only file you need. Before the first start, change the
-#  two passwords marked with  <-- CHANGE  below.
+#  First time:   copy .env.example to .env and fill in your values
+#  Start:        docker compose up -d --build
+#  Open:         Streamlit http://localhost:8501 · pgAdmin http://localhost:5050
+#  Stop:         docker compose down        (keeps your data)
+#  NEVER:        docker compose down -v     (deletes the database!)
 #
-#  Start:   docker compose up -d
-#  pgAdmin: http://localhost:5050
-#  Stop:    docker compose stop
-#  Delete everything (all data!):  docker compose down -v
+#  All names, passwords and ports come from .env (never committed to Git).
 # =====================================================================
 
 services:
@@ -18,15 +17,15 @@ services:
     container_name: onlineshop-db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: mydatabase23      # <-- CHANGE (no $ sign)
-      POSTGRES_DB: onlineshop                    # created empty on the first start
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
     ports:
-      - "5434:5432"     # your computer: localhost:5433  ->  container: 5432
+      - "${POSTGRES_PORT:-5434}:5432"     # your computer : inside the container
     volumes:
-      - db-data:/var/lib/postgresql              # keeps your data between restarts
+      - db-data:/var/lib/postgresql       # PostgreSQL 18 keeps its data here
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d onlineshop"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -36,12 +35,46 @@ services:
     container_name: onlineshop-pgadmin
     restart: unless-stopped
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@example.com   # pgAdmin login name
-      PGADMIN_DEFAULT_PASSWORD: mydatabase23   # <-- CHANGE (no $ sign)
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:?Set PGADMIN_DEFAULT_EMAIL in .env}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?Set PGADMIN_DEFAULT_PASSWORD in .env}
+      # own cookie name, prevents "The CSRF tokens do not match"
+      PGADMIN_CONFIG_SESSION_COOKIE_NAME: "'onlineshop_pgadmin_session'"
     ports:
-      - "5050:80"       # pgAdmin in your browser: http://localhost:5050
+      - "${PGADMIN_PORT:-5050}:80"
     volumes:
-      - pgadmin-data:/var/lib/pgadmin            # keeps pgAdmin settings
+      - pgadmin-data:/var/lib/pgadmin
+    depends_on:
+      db:
+        condition: service_healthy
+
+  streamlit:
+    build:
+      context: ./streamlit
+      dockerfile: Dockerfile
+    container_name: onlineshop-streamlit
+    restart: unless-stopped
+    ports:
+      - "${STREAMLIT_PORT:-8501}:8501"
+    environment:
+      # Inside Docker the database is reached by its service name "db"
+      # on port 5432 (NOT localhost:5434, that is only for your computer).
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      PGUSER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./streamlit:/app                  # edit app.py -> the app reloads
+    working_dir: /app
+    command:
+      - streamlit
+      - run
+      - app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --server.headless=true
+      - --server.runOnSave=true
+      - --server.fileWatcherType=poll     # needed for reload on Windows/Docker
     depends_on:
       db:
         condition: service_healthy
