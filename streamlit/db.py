@@ -8,6 +8,7 @@ Connection settings come from environment variables, set by docker-compose.yml f
     PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD
 """
 import os
+from decimal import Decimal
 
 import pandas as pd
 import psycopg
@@ -34,7 +35,12 @@ def read(sql: str, params: dict | None = None) -> pd.DataFrame:
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(sql, params or {})
         columns = [col.name for col in cur.description]
-        return pd.DataFrame(cur.fetchall(), columns=columns)
+        df = pd.DataFrame(cur.fetchall(), columns=columns)
+    # NUMERIC columns arrive as Python Decimal; charts need real numbers
+    for col in df.columns:
+        if df[col].map(lambda v: isinstance(v, Decimal)).any():
+            df[col] = df[col].astype(float)
+    return df
 
 
 # ---------------------------------------------------------------------
