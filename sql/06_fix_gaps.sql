@@ -1,5 +1,5 @@
 -- =====================================================================
---  06_fix_gaps_simple.sql  -  the gaps fixed with "doorman" rules
+--  06_fix_gaps.sql  -  the gaps fixed with "doorman" rules
 --  Run after 01_schema.sql and 02_seed.sql.
 --
 --  Every trigger has 2 parts:

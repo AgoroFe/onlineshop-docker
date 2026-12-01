@@ -16,7 +16,7 @@ onlineshop-docker/
 │   ├── 03_queries.sql          practice and presentation queries
 │   ├── 04_constraint_tests.sql statements that must fail (tests the constraints)
 │   ├── 05_index_experiment.sql EXPLAIN ANALYZE with/without index (changes nothing)
-│   ├── 06_fix_gaps_simple.sql  optional triggers: stock, payments, items, category loops
+│   ├── 06_fix_gaps.sql  optional triggers: stock, payments, items, category loops
 │   └── 07_test_fixes.sql       tests for 06 (all inside BEGIN ... ROLLBACK)
 ├── streamlit/
 │   ├── app.py                  the web app (user interface only)
@@ -59,7 +59,7 @@ Connect VS Code (extension **PostgreSQL** by Microsoft) to `localhost:5434`, the
 03_queries.sql           # 3. run the queries
 04_constraint_tests.sql  # 4. every statement should return an ERROR (run one by one)
 05_index_experiment.sql  # 5. run as a whole; changes nothing
-06_fix_gaps_simple.sql   # 6. optional: triggers for the known gaps
+06_fix_gaps.sql   # 6. optional: triggers for the known gaps
 07_test_fixes.sql        # 7. tests for 06
 ```
 
